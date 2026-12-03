@@ -1,3 +1,9 @@
+import youtubeLimits from "../youtube.config.json";
+
+export const YOUTUBE_MAX_BYTES = youtubeLimits.maxBytes;
+export const YOUTUBE_MAX_HEIGHT = youtubeLimits.maxHeight;
+export const YOUTUBE_MAX_UPLOAD_LABEL = `${YOUTUBE_MAX_BYTES / (1024 * 1024)} MB`;
+
 /** Accept a single video URL and discard playlist, tracking and timestamp parameters. */
 export function youtubeVideoId(value: string): string | null {
   try {

@@ -17,20 +17,65 @@ Nếu FFmpeg nằm ngoài PATH, đặt `FFMPEG_PATH` và `FFPROBE_PATH` thành �
 
 Trong menu **Cắt video**, chọn một tệp tối đa 1 GB, nhập mốc bắt đầu và kết thúc theo giây hoặc lấy vị trí đang phát. Bấm **Xem đoạn** để nghe và xem trước, rồi bấm **Cắt và xuất MP4**. Có thể tải tệp kết quả về và đưa vào menu **Ghép video**.
 
-## Cắt video từ YouTube
+## YouTube với Python Runtime
 
-Cài Python 3.11 trở lên và các gói tải YouTube trong môi trường riêng.
+Phần YouTube là WSGI API chạy trực tiếp bằng Python Runtime của Vercel. `api/youtube.py` phục vụ `POST /api/youtube`, nhận JSON `{ "url": "https://www.youtube.com/watch?v=..." }`, trả MP4 và header `X-Video-Title`. Lỗi trả JSON `{ "error": "Thông báo tiếng Việt" }`. `GET /api/health` báo phiên bản Python, yt-dlp, tình trạng phụ thuộc và giới hạn xử lý.
+
+`requirements.txt` ghim yt-dlp, certifi và PyAV. PyAV sao chép các gói hình/tiếng H.264/AAC vào MP4 trong tiến trình Python. Luồng YouTube gọi Python qua HTTP, không phụ thuộc `YOUTUBE_PYTHON_PATH`, executable FFmpeg hoặc subprocess Node.js.
+
+### Chạy local
+
+Dùng Python 3.12 theo `.python-version` và cài phụ thuộc.
 
 ```bash
-python3 -m venv .tools/youtube-env
-.tools/youtube-env/bin/python -m pip install -r scripts/requirements-youtube.txt
+python3 -m pip install -r requirements.txt
+npm ci
 ```
 
-Đặt `YOUTUBE_PYTHON_PATH` trong `.env.local` thành đường dẫn tuyệt đối tới `.tools/youtube-env/bin/python` (trên Windows dùng `Scripts/python.exe` trong môi trường Python). Máy chạy ứng dụng cần có Node.js, FFmpeg và FFprobe. Nếu FFmpeg nằm ngoài PATH, cấu hình `FFMPEG_PATH` và `FFPROBE_PATH` như trên.
+Có thể dùng môi trường Python riêng cho local và kích hoạt môi trường đó trước khi chạy lệnh. Production dùng Python Runtime do Vercel quản lý.
 
-Mở menu **Cắt video**, dán link YouTube hoặc Shorts và bấm **Lấy video**. Khi video tải xong, chọn điểm đầu và cuối, xem trước rồi xuất MP4. Ứng dụng tải toàn bộ video vào nguồn cắt, chọn định dạng MP4 H.264 tối đa 1080p và áp dụng giới hạn 1 GB. Video có yêu cầu đăng nhập, giới hạn vùng, video riêng tư, đang phát trực tiếp hoặc bị YouTube chặn tải sẽ hiển thị lỗi để người dùng chọn tệp từ máy.
+Mở hai terminal ở thư mục gốc.
 
-Route `POST /api/youtube` dùng `scripts/import_youtube.py` và yt-dlp để tải vào thư mục tạm, trả MP4 về trình duyệt rồi dọn tệp tạm. Khi triển khai lên VPS, sao chép cả thư mục `scripts` và cài các gói Python từ requirements. Tính năng này cần máy chủ Node.js có các tệp thực thi trên.
+```bash
+# Terminal 1
+npm run dev:python
+
+# Terminal 2
+npm run dev
+```
+
+Python API chỉ lắng nghe loopback ở cổng 4002. Next.js ở cổng 4001 chuyển tiếp `/api/youtube` và `/api/health` qua HTTP bằng rewrites dành cho local. Có thể kiểm tra bằng `curl http://localhost:4001/api/health`, rồi mở menu **Cắt video**, dán link, bấm **Lấy video** và chọn mốc cắt như trước.
+
+```bash
+python3 -m unittest discover -s tests -v
+npm run typecheck
+npm run build
+```
+
+### Cấu hình Vercel Hobby
+
+1. Dùng cùng repository, project và Root Directory là thư mục gốc. Giữ Framework Preset **Next.js**. `vercel.json` khai báo Python Functions trong `api/`, `.python-version` chọn Python 3.12 và Vercel cài `requirements.txt`.
+2. Xóa biến `YOUTUBE_PYTHON_PATH` cũ trong Vercel. Luồng YouTube mới tự chạy bằng Python Runtime. Các biến `FFMPEG_PATH`/`FFPROBE_PATH` còn dành cho route cắt/ghép server đang có.
+3. Bật **Fluid Compute** để dùng thời lượng tối đa 300 giây của Hobby. Function YouTube được cấu hình 300 giây, health check 10 giây.
+4. Sau khi người quản lý cho phép deploy, kiểm tra `https://<domain>/api/health` trả `status: "ok"`, rồi thử một video công khai ngắn. Kiểm tra Logs của Python Function nếu YouTube chặn tải.
+
+Rewrites local được tắt khi `VERCEL=1`, để Vercel phục vụ trực tiếp hai Python endpoints. Không cần dịch vụ lưu trữ hay máy chủ bên ngoài.
+
+### Giới hạn và bảo vệ
+
+- `youtube.config.json` là nguồn giới hạn chung cho Python và giao diện. Mặc định YouTube tối đa **128 MiB**, độ phân giải **1080p**, ngân sách toàn bộ công việc **240 giây**. Đây là mức ứng dụng chọn để dành chỗ cho hai luồng tải về và tệp MP4 trong vùng tạm. Upload tệp local vẫn lấy giới hạn từ `lib/video.ts`.
+- Tệp tải và mux tuần tự vào thư mục tạm riêng. Tổng byte nhận thật của các luồng được kiểm tra, kể cả khi thiếu `Content-Length`. Tệp kết quả trả theo từng chunk, với độ dài đầy đủ để trình duyệt phát hiện stream bị cắt ngang. Iterator đóng sẽ xóa thư mục và giải phóng lock, kể cả khi client ngắt kết nối. Lock bảo vệ mỗi instance Python.
+- API chỉ nhận JSON tối đa 4 KiB và một link YouTube/Shorts hợp lệ. URL được chuẩn hóa thành một video, bỏ playlist và tham số ngoài ID. Mọi truy cập mạng của extractor và tải media dùng HTTPS với allowlist hostname, kiểm tra từng redirect, từ chối địa chỉ DNS nội bộ/private và kết nối trực tiếp tới IP đã kiểm tra để ngăn DNS rebinding. Proxy từ biến môi trường bị vô hiệu hóa.
+- yt-dlp chạy với JavaScript runtimes và remote components tắt. Một số video có challenge chữ ký, yêu cầu đăng nhập, giới hạn vùng hoặc IP datacenter bị chặn có thể không tải được. API báo lỗi rõ ràng, cho phép thử video khác hoặc chọn tệp từ máy.
+- Gói Hobby có giới hạn thời gian, RAM và dung lượng request. Video lớn tới 1–5 GB vượt phạm vi API YouTube này. Streaming response vẫn chịu giới hạn thời gian chạy.
+- Repository hiện chưa chứa FFmpeg.wasm. `/api/trim` và `/api/merge` đang dùng FFmpeg executable trên server. Refactor này xử lý phần YouTube. Để cắt/ghép trực tiếp trên Vercel Hobby với tệp lớn cần chuyển phần đó sang xử lý phía trình duyệt trong một thay đổi riêng.
+
+Tài liệu chính thức được dùng cho cấu hình và các giới hạn.
+
+- [Python Runtime và phụ thuộc](https://vercel.com/docs/functions/runtimes/python)
+- [Python Functions trong thư mục api](https://vercel.com/docs/functions/runtimes/python/api-directory)
+- [Streaming responses](https://vercel.com/docs/functions/streaming-functions)
+- [Giới hạn Functions](https://vercel.com/docs/functions/limitations)
 
 ## Xử lý video
 

@@ -2,7 +2,7 @@
 
 import { Link as LinkIcon, Download, LoaderCircle, Play, Scissors, Upload } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
-import { youtubeVideoId } from "../../lib/youtube";
+import { youtubeVideoId, YOUTUBE_MAX_BYTES, YOUTUBE_MAX_HEIGHT, YOUTUBE_MAX_UPLOAD_LABEL } from "../../lib/youtube";
 import { MAX_BYTES, MAX_UPLOAD_LABEL, VIDEO_ACCEPT, VIDEO_EXTENSION } from "../../lib/video";
 
 type Source = { file: File; url: string };
@@ -152,8 +152,8 @@ export default function TrimPage() {
       }
       const blob = await response.blob();
       if (controller.signal.aborted) return;
-      if (!blob.size || blob.size > MAX_BYTES) {
-        throw new Error(`Video tải về không hợp lệ hoặc vượt quá ${MAX_UPLOAD_LABEL}.`);
+      if (!blob.size || blob.size > YOUTUBE_MAX_BYTES) {
+        throw new Error(`Video tải về không hợp lệ hoặc vượt quá ${YOUTUBE_MAX_UPLOAD_LABEL}.`);
       }
       const title = decodeURIComponent(response.headers.get("X-Video-Title") || "YouTube");
       const filename = title.replace(/[\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 180) || "YouTube";
@@ -250,7 +250,7 @@ export default function TrimPage() {
                 {importing ? "Đang tải…" : "Lấy video"}
               </button>
             </div>
-            <small>Tải video tối đa 1080p, dung lượng tối đa {MAX_UPLOAD_LABEL}, rồi chọn đoạn cần cắt.</small>
+            <small>Tải video tối đa {YOUTUBE_MAX_HEIGHT}p và {YOUTUBE_MAX_UPLOAD_LABEL}, rồi chọn đoạn cần cắt.</small>
           </form>
           <input ref={picker} type="file" accept={VIDEO_ACCEPT} disabled={busy} hidden onChange={(event) => {
             chooseFile(event.currentTarget.files?.[0]);

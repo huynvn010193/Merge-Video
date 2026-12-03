@@ -1,0 +1,6 @@
+{
+  "maxBytes": 134217728,
+  "maxHeight": 1080,
+  "timeoutSeconds": 240,
+  "requestMaxBytes": 4096
+}

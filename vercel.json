@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "api/youtube.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{node_modules/**,.next/**,.tools/**,.git/**,.codegraph/**,tests/**}"
+    },
+    "api/health.py": {
+      "maxDuration": 10,
+      "excludeFiles": "{node_modules/**,.next/**,.tools/**,.git/**,.codegraph/**,tests/**}"
+    }
+  }
+}
