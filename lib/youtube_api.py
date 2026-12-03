@@ -239,6 +239,18 @@ def extract_video(url, deadline):
         check_deadline(deadline)
         if "Requested format is not available" in str(error):
             raise ImportRejected("Video này không có luồng H.264/AAC phù hợp. Hãy chọn video khác hoặc tải tệp từ máy.") from None
+        message = str(error).lower()
+        reasons = [
+            (("not a bot", "unusual traffic"), "YouTube đang yêu cầu xác minh người dùng trên máy chủ hiện tại nên chưa thể tải video này."),
+            (("confirm your age", "age-restricted"), "YouTube yêu cầu xác minh độ tuổi để tải video này."),
+            (("this video is private", "private video"), "Video YouTube này là riêng tư và yêu cầu quyền truy cập."),
+            (("not available in your country", "not made this video available in your country"), "Video YouTube này bị giới hạn tại khu vực của máy chủ."),
+            (("http error 429", "too many requests"), "YouTube đang giới hạn số lượt tải từ máy chủ. Vui lòng thử lại sau."),
+            (("http error 403", "403 forbidden"), "YouTube từ chối quyền tải video từ máy chủ hiện tại (HTTP 403)."),
+        ]
+        for patterns, description in reasons:
+            if any(pattern in message for pattern in patterns):
+                raise ImportRejected(description) from None
         raise ImportRejected("Không lấy được video. YouTube có thể yêu cầu đăng nhập, chặn IP máy chủ hoặc giới hạn truy cập.") from None
 
     check_deadline(deadline)

@@ -245,6 +245,25 @@ class MetadataAndMuxTests(unittest.TestCase):
             ],
         }
 
+    def test_upstream_errors_are_classified_without_signed_urls(self):
+        from yt_dlp.utils import DownloadError
+        cases = [
+            ("Sign in to confirm you're not a bot", "xác minh người dùng"),
+            ("Sign in to confirm your age", "độ tuổi"),
+            ("This video is private", "riêng tư"),
+            ("Video not available in your country", "khu vực"),
+            ("HTTP Error 429: Too Many Requests", "giới hạn số lượt"),
+            ("HTTP Error 403: Forbidden", "HTTP 403"),
+        ]
+        for upstream, expected in cases:
+            with self.subTest(upstream=upstream), patch.object(YoutubeDL, "extract_info", side_effect=DownloadError(
+                upstream + " https://media.example/?token=private-signature",
+            )):
+                with self.assertRaises(api.ImportRejected) as error:
+                    api.extract_video(VIDEO_URL, time.monotonic() + 10)
+                self.assertIn(expected, str(error.exception))
+                self.assertNotIn("private-signature", str(error.exception))
+
     def test_live_stream_is_rejected(self):
         info = self.info()
         info["is_live"] = True
