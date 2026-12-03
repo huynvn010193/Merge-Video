@@ -51,6 +51,24 @@ class URLSecurityTests(unittest.TestCase):
             self.assertEqual(api.youtube_video_id(url), VIDEO_ID)
         self.assertEqual(api.youtube_video_id(VIDEO_URL + "&list=ignored"), VIDEO_ID)
 
+    def test_timestamp_parameter_is_accepted(self):
+        self.assertEqual(api.youtube_video_id(
+            "https://www.youtube.com/watch?v=fqCDsNDaBvg&t=3s",
+        ), "fqCDsNDaBvg")
+
+    def test_rejected_network_logs_omit_signed_query_and_credentials(self):
+        value = "https://untrusted.example/videoplayback?token=private-signature"
+        with patch.object(api.LOGGER, "warning") as warning:
+            with self.assertRaises(api.ImportRejected) as error:
+                api.validate_network_url(value)
+        self.assertIn("untrusted.example", str(error.exception))
+        self.assertNotIn("private-signature", str(error.exception))
+        self.assertNotIn("videoplayback", str(error.exception))
+        logged = str(warning.call_args)
+        self.assertIn("untrusted.example", logged)
+        self.assertNotIn("private-signature", logged)
+        self.assertNotIn("videoplayback", logged)
+
     def test_rejects_untrusted_inputs(self):
         for url in [None, "", f"https://youtube.com.evil.test/watch?v={VIDEO_ID}",
                     f"https://youtube.com@127.0.0.1/watch?v={VIDEO_ID}",

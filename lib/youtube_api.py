@@ -67,16 +67,32 @@ def youtube_video_id(value):
 
 
 def validate_network_url(value):
+    scheme, host, port, reason = "", "", None, "malformed"
     try:
         url = urllib.parse.urlsplit(value)
-        host = url.hostname or ""
+        scheme, host = url.scheme, url.hostname or ""
+        port = url.port
         allowed = any(host == item or host.endswith("." + item) for item in NETWORK_HOSTS)
-        if (url.scheme != "https" or url.username or url.password or url.port not in (None, 443)
-                or not allowed or any(ord(character) < 32 for character in value)):
-            raise ValueError("Untrusted URL")
-        return url
+        if url.scheme != "https":
+            reason = "scheme"
+        elif url.username or url.password:
+            reason = "credentials"
+        elif port not in (None, 443):
+            reason = "port"
+        elif not allowed:
+            reason = "hostname"
+        elif any(ord(character) < 32 for character in value):
+            reason = "control characters"
+        else:
+            return url
     except (ValueError, TypeError):
-        raise ImportRejected("Địa chỉ tải video không hợp lệ.", 400) from None
+        pass
+    # Hostname and reason are sufficient for diagnostics. Signed query strings stay private.
+    LOGGER.warning("YouTube network URL rejected: reason=%s scheme=%r hostname=%r port=%r",
+                   reason, scheme[:16], host[:253], port)
+    raise ImportRejected(
+        f"Địa chỉ tải do YouTube trả về chưa được máy chủ hỗ trợ ({scheme[:16]}://{host[:253]}). Vui lòng thử video khác.", 400,
+    )
 
 
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
