@@ -200,6 +200,7 @@ def extract_video(url, deadline):
     from yt_dlp.networking import Request, Response
     from yt_dlp.networking.exceptions import HTTPError, TransportError
     from yt_dlp.utils import DownloadError
+    from yt_dlp.version import __version__
 
     class SafeYoutubeDL(YoutubeDL):
         def urlopen(self, request):
@@ -238,12 +239,13 @@ def extract_video(url, deadline):
     except DownloadError as error:
         check_deadline(deadline)
         detail = re.sub(r"https?://\S+", "[URL removed]", str(error), flags=re.IGNORECASE)
-        LOGGER.warning("yt-dlp extraction failed: %s", detail.replace("\n", " ")[:1200])
+        LOGGER.warning("yt-dlp extraction failed (yt-dlp=%s python=%s): %s",
+                       __version__, sys.version.split()[0], detail.replace("\n", " ")[:1200])
         if "Requested format is not available" in str(error):
             raise ImportRejected("Video này không có luồng H.264/AAC phù hợp. Hãy chọn video khác hoặc tải tệp từ máy.") from None
         message = str(error).lower()
         reasons = [
-            (("not a bot", "unusual traffic"), "YouTube đang yêu cầu xác minh người dùng trên máy chủ hiện tại nên chưa thể tải video này."),
+            (("not a bot", "unusual traffic"), "YouTube yêu cầu xác minh người dùng đối với kết nối từ máy chủ nên chưa thể tải video này. Hãy chọn tệp video có sẵn trên máy để tiếp tục cắt."),
             (("confirm your age", "age-restricted"), "YouTube yêu cầu xác minh độ tuổi để tải video này."),
             (("this video is private", "private video"), "Video YouTube này là riêng tư và yêu cầu quyền truy cập."),
             (("not available in your country", "not made this video available in your country"), "Video YouTube này bị giới hạn tại khu vực của máy chủ."),

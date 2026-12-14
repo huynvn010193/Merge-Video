@@ -61,6 +61,20 @@ npm run build
 
 Rewrites local được tắt khi `VERCEL=1`, để Vercel phục vụ trực tiếp hai Python endpoints. Không cần dịch vụ lưu trữ hay máy chủ bên ngoài.
 
+### Khi YouTube yêu cầu xác minh trên Vercel
+
+Phiên bản yt-dlp được ghim hiện tại là **2026.12.12**. Sau khi được phép deploy, mở `/api/health` và kiểm tra trường `ytDlp` đúng phiên bản này để xác nhận bản mới đã lên server.
+
+Trong Vercel Logs, lọc request `POST /api/youtube` của môi trường Production, rồi tìm `yt-dlp extraction failed`. Log ghi phiên bản yt-dlp, Python và thông báo lỗi gốc đã ẩn URL, bao gồm các tham số tải có chữ ký. Không đưa cookie hoặc token đăng nhập vào log hay repository.
+
+Nếu lỗi chứa `not a bot` hoặc `unusual traffic`, YouTube đang yêu cầu xác minh đối với kết nối từ máy chủ. Health check thành công chỉ xác nhận Python và các phụ thuộc khởi tạo được. Nâng yt-dlp giúp cập nhật extractor nhưng không bảo đảm giải quyết hạn chế truy cập hoặc uy tín IP từ phía YouTube. API trả HTTP 422 với JSON `{ "error": "…" }` và hướng dẫn chọn tệp từ máy; không tự thử lại khi bị yêu cầu xác minh.
+
+Với Vercel Hobby, giữ chức năng nhập link ở mức phụ thuộc quyền truy cập mà YouTube cho phép. Để có nguồn video ổn định, dùng tệp gốc của bạn hoặc tải video của chính bạn bằng YouTube Studio/Google Takeout, rồi chọn tệp trong ứng dụng. Có thể chạy ứng dụng local để xử lý tệp lớn; route upload cắt/ghép hiện tại trên Vercel vẫn chịu giới hạn request của Functions. Không dùng proxy xoay IP, cookie tài khoản hoặc giải pháp vượt xác minh để khắc phục lỗi này.
+
+- [Các lỗi YouTube đã biết của yt-dlp](https://github.com/yt-dlp/yt-dlp/issues/3766)
+- [Phiên bản yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12)
+- [Tải video của chính bạn từ YouTube](https://support.google.com/youtube/answer/56100?hl=en)
+
 ### Giới hạn và bảo vệ
 
 - `youtube.config.json` là nguồn giới hạn chung cho Python và giao diện. Mặc định YouTube tối đa **128 MiB**, độ phân giải **1080p**, ngân sách toàn bộ công việc **240 giây**. Đây là mức ứng dụng chọn để dành chỗ cho hai luồng tải về và tệp MP4 trong vùng tạm. Upload tệp local vẫn lấy giới hạn từ `lib/video.ts`.

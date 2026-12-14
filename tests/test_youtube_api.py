@@ -189,6 +189,33 @@ class RequestAndLifecycleTests(unittest.TestCase):
         self.assertEqual(result["status"], 200)
         self.assertEqual(json.loads(result["body"])["runtime"], "python")
 
+    def test_verification_preserves_error_contract_and_does_not_download(self):
+        from yt_dlp.utils import DownloadError
+        from yt_dlp.version import __version__
+        for upstream in ("Sign in to confirm you're not a bot.", "Unusual traffic from your computer network."):
+            with self.subTest(upstream=upstream), \
+                 patch.object(YoutubeDL, "extract_info", side_effect=DownloadError(
+                     upstream + " https://media.example/?token=private-signature",
+                 )) as extract, patch.object(api, "prepare_video") as prepare, \
+                 self.assertLogs(api.LOGGER, level="WARNING") as logs:
+                response = call_app(request({"url": VIDEO_URL}))
+            self.assertEqual(response["status"], 422)
+            self.assertEqual(response["headers"]["Content-Type"], "application/json; charset=utf-8")
+            self.assertEqual(response["headers"]["Cache-Control"], "no-store")
+            data = json.loads(response["body"])
+            self.assertEqual(set(data), {"error"})
+            self.assertIn("xác minh", data["error"])
+            self.assertIn("chọn tệp video", data["error"])
+            self.assertNotIn("private-signature", data["error"])
+            logged = " ".join(logs.output)
+            self.assertIn(upstream, logged)
+            self.assertIn(f"yt-dlp={__version__}", logged)
+            self.assertIn("python=", logged)
+            self.assertNotIn("private-signature", logged)
+            extract.assert_called_once()
+            prepare.assert_not_called()
+            self.assertFalse(api.IMPORT_LOCK.locked())
+
 
 class DownloadTests(unittest.TestCase):
     def response(self, body, length=None):
