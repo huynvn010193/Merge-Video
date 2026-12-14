@@ -237,6 +237,8 @@ def extract_video(url, deadline):
             info = downloader.extract_info(url, download=False, ie_key="Youtube")
     except DownloadError as error:
         check_deadline(deadline)
+        detail = re.sub(r"https?://\S+", "[URL removed]", str(error), flags=re.IGNORECASE)
+        LOGGER.warning("yt-dlp extraction failed: %s", detail.replace("\n", " ")[:1200])
         if "Requested format is not available" in str(error):
             raise ImportRejected("Video này không có luồng H.264/AAC phù hợp. Hãy chọn video khác hoặc tải tệp từ máy.") from None
         message = str(error).lower()

@@ -256,13 +256,16 @@ class MetadataAndMuxTests(unittest.TestCase):
             ("HTTP Error 403: Forbidden", "HTTP 403"),
         ]
         for upstream, expected in cases:
-            with self.subTest(upstream=upstream), patch.object(YoutubeDL, "extract_info", side_effect=DownloadError(
-                upstream + " https://media.example/?token=private-signature",
-            )):
+            with self.subTest(upstream=upstream), patch.object(api.LOGGER, "warning") as warning, \
+                 patch.object(YoutubeDL, "extract_info", side_effect=DownloadError(
+                     upstream + " https://media.example/?token=private-signature",
+                 )):
                 with self.assertRaises(api.ImportRejected) as error:
                     api.extract_video(VIDEO_URL, time.monotonic() + 10)
                 self.assertIn(expected, str(error.exception))
                 self.assertNotIn("private-signature", str(error.exception))
+                self.assertIn(upstream, str(warning.call_args))
+                self.assertNotIn("private-signature", str(warning.call_args))
 
     def test_live_stream_is_rejected(self):
         info = self.info()
